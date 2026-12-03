@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+from data import data_retrieval
 from main.algos.algo_early_fusion import early_fusion_search
 from main.algos.algo_late_fusion import late_fusion_search
 from main.algos.algo_random import random_search
@@ -11,23 +12,21 @@ from main.criteria.beyond_accuracy_criteria import *
 DEFAULT_MODALITY_COLUMNS = ["audio", "lyrics", "video"]
 st.set_page_config(page_title="Multimedia Search", layout="wide")
 
+# What to display
+DISPLAY_COLS = {"id", "artist", "song", "album_name", "genre"}
+
 @st.cache_data
 def load_catalog() -> pd.DataFrame:
-    """Placeholder till I get it hooked up"""
-    return pd.DataFrame(
-        [
-            {"id": "t1", "artist": "Daft Punk", "track": "Harder, Better, Faster, Stronger", "album": "Discovery", "genre": "Electronic"},
-            {"id": "t2", "artist": "Justice", "track": "D.A.N.C.E.", "album": "Cross", "genre": "Electronic"},
-            {"id": "t3", "artist": "Tame Impala", "track": "The Less I Know The Better", "album": "Currents", "genre": "Indie Pop"},
-            {"id": "t4", "artist": "Gorillaz", "track": "Feel Good Inc.", "album": "Demon Days", "genre": "Alternative"},
-            {"id": "t5", "artist": "M83", "track": "Midnight City", "album": "Hurry Up, We're Dreaming", "genre": "Synth-pop"},
-        ]
-    )
+    return data_retrieval._load_catalog()
 
 # Execute Search. For new algos, please add the enum in algos_enums and then plug it in here.
 def search(catalog: pd.DataFrame, query_id: str, algorithm: Algorithm, top_n: int, feature_columns: list[str] | None = None,
     weights: dict[str, float] | None = None,) -> pd.DataFrame:
     cols = feature_columns if feature_columns is not None else DEFAULT_MODALITY_COLUMNS
+    if "last_algorithm" not in st.session_state or st.session_state.last_algorithm != algorithm:
+        reset_aggregates()
+    st.session_state.last_algorithm = algorithm
+
     match algorithm:
         case Algorithm.RANDOM:
             return random_search(catalog, query_id=query_id, top_n=top_n)
@@ -49,6 +48,16 @@ def search(catalog: pd.DataFrame, query_id: str, algorithm: Algorithm, top_n: in
             )
         case _:
             raise ValueError(f"Algorithm selection not found.")
+
+def format_track_label(row: pd.Series) -> str:
+    artist = row["artist"]
+    song = row["song"]
+    album = row["album_name"]
+    return f"{artist} - {song} ({album})"
+
+def format_display(df: pd.DataFrame, cols: list[str] = DISPLAY_COLS) -> pd.DataFrame:
+    present = [c for c in cols if c in df.columns]
+    return df[present]
 
 catalog = load_catalog()
 
@@ -76,9 +85,11 @@ with st.sidebar:
 st.title("Multimedia Music Search")
 option_ids = catalog["id"].tolist()
 labels_by_id = {
-    row["id"]: f"{row['artist']} — {row['track']} ({row['album']})"
-    for _, row in catalog.iterrows()
+    row["id"]: format_track_label(row)
+    for _, row in catalog[["id", "artist", "song", "album_name"]].iterrows()
 }
+
+
 
 selected_id = st.selectbox(
     "Search Query Track (by artist, track, or album)",
@@ -100,14 +111,14 @@ if selected_id:
         _recall_k.metric("Recall@k", recall_k(results_df, query_df, catalog, k))
         _mrr_k.metric("MRR@k", mrr_k(results_df, query_df, k))
         _ndcg_k.metric("nDCG@k", ndcg_k())
-        _coverage_k.metric("Coverage@k", coverage_k())
-        _pop_k.metric("Pop@k", pop_k())
+        _coverage_k.metric("Coverage@k", coverage_k(results_df, catalog, k))
+        _pop_k.metric("Pop@k", pop_k(results_df, k))
 
         st.subheader("Query Track")
 
-        st.dataframe(query_df, width="stretch", hide_index=True)
+        st.dataframe(format_display(query_df), width="stretch", hide_index=True)
         st.subheader(f"Top {len(results_df)} Similar Tracks: {algorithm}")
-        st.dataframe(results_df, width="stretch", hide_index=True)
+        st.dataframe(format_display(results_df), width="stretch", hide_index=True)
 else:
     _precision_k.metric("Precision@k", 0)
     _recall_k.metric("Recall@k", 0)
