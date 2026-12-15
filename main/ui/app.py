@@ -9,6 +9,9 @@ from main.ui.algos_enums import Algorithm
 from main.criteria.accuracy_criteria import *
 from main.criteria.beyond_accuracy_criteria import *
 
+from main.algos.multimodal_utils import get_candidate_catalog
+
+
 DEFAULT_MODALITY_COLUMNS = ["audio", "lyrics", "video"]
 st.set_page_config(page_title="Multimedia Search", layout="wide")
 
@@ -103,15 +106,18 @@ selected_id = st.selectbox(
 if selected_id:
     results_df = search(catalog, selected_id, algorithm, top_n)
     query_df = catalog[catalog["id"] == selected_id]
+
+    catalog_no_query = get_candidate_catalog(catalog, selected_id)
+
     if results_df is None or results_df.empty:
         st.warning("No results available for this algorithm with the current catalog columns.")
     else:
         # Setting Metrics
         _precision_k.metric("Precision@k", precision_k(results_df, query_df, k))
-        _recall_k.metric("Recall@k", recall_k(results_df, query_df, catalog, k))
+        _recall_k.metric("Recall@k", recall_k(results_df, query_df, catalog_no_query, k))
         _mrr_k.metric("MRR@k", mrr_k(results_df, query_df, k))
-        _ndcg_k.metric("nDCG@k", ndcg_k())
-        _coverage_k.metric("Coverage@k", coverage_k(results_df, catalog, k))
+        _ndcg_k.metric("nDCG@k", ndcg_k(results_df, query_df, catalog_no_query, k))
+        _coverage_k.metric("Coverage@k", coverage_k(results_df, catalog_no_query, k))
         _pop_k.metric("Pop@k", pop_k(results_df, k))
 
         st.subheader("Query Track")

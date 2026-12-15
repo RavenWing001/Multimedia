@@ -1,15 +1,16 @@
 import pandas as pd
+import math
 
 # Aggregate Pop@k
-POP_AGGREGATE = 0
-POP_QUERY_COUNT = 0
+POP_AGGREGATE: float = 0.0
+POP_QUERY_COUNT: int = 0
 
 # Aggregate Coverage@k
-COV_AGGREGATE = 0
-COV_IDS = set()
+COV_AGGREGATE: float = 0.0
+COV_IDS: set = set()
 
 # Resets aggregates
-def reset_aggregates():
+def reset_aggregates() -> None:
     global POP_AGGREGATE, POP_QUERY_COUNT, COV_IDS, COV_AGGREGATE
     POP_AGGREGATE = 0
     POP_QUERY_COUNT = 0
@@ -22,6 +23,7 @@ def coverage_k(results: pd.DataFrame, data: pd.DataFrame, k: int):
 
     top_k_ids = results.head(k)["id"]
     COV_IDS.update(top_k_ids)
+
     COV_AGGREGATE = len(COV_IDS) / len(data)
     return COV_AGGREGATE
 
