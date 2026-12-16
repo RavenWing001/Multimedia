@@ -3,28 +3,32 @@ import pandas as pd
 
 from main.algos.multimodal_utils import (
     cosine_similarity_score,
+    extract_group_vector,
     get_candidate_catalog,
+    get_modality_weight,
     l2_normalize_vector,
+    resolve_modality_groups,
 )
 
 
 def build_early_fusion_vector(
     row: pd.Series,
-    feature_columns: list[str],
+    modality_groups: list[tuple[str, list[str]]],
     weights: dict[str, float] | None = None,
 ) -> np.ndarray:
     """Normalize each available modality vector and concatenate them into one vector."""
     parts: list[np.ndarray] = []
 
-    for col in feature_columns:
-        if col not in row or row[col] is None:
+    for mod_key, cols in modality_groups:
+        raw_vec = extract_group_vector(row, cols)
+        if raw_vec.size == 0:
             continue
 
-        norm_vec = l2_normalize_vector(row[col])
+        norm_vec = l2_normalize_vector(raw_vec)
         if norm_vec.size == 0:
             continue
 
-        weight = 1.0 if weights is None else float(weights.get(col, 1.0))
+        weight = get_modality_weight(mod_key, weights)
         parts.append(weight * norm_vec)
 
     if not parts:
@@ -37,7 +41,7 @@ def early_fusion_search(
     catalog: pd.DataFrame,
     query_id: str,
     top_n: int,
-    feature_columns: list[str],
+    feature_columns: list[str] | None = None,
     weights: dict[str, float] | None = None,
 ) -> pd.DataFrame | None:
     """Rank candidate tracks using cosine similarity on concatenated normalized features."""
@@ -48,8 +52,12 @@ def early_fusion_search(
     if query_matches.empty:
         return None
 
+    modality_groups = resolve_modality_groups(catalog, feature_columns)
+    if not modality_groups:
+        return None
+
     query_row = query_matches.iloc[0]
-    query_fused_vec = build_early_fusion_vector(query_row, feature_columns, weights)
+    query_fused_vec = build_early_fusion_vector(query_row, modality_groups, weights)
     if query_fused_vec.size == 0:
         return None
 
@@ -59,7 +67,7 @@ def early_fusion_search(
 
     similarities: list[float] = []
     for _, cand_row in candidates.iterrows():
-        cand_fused_vec = build_early_fusion_vector(cand_row, feature_columns, weights)
+        cand_fused_vec = build_early_fusion_vector(cand_row, modality_groups, weights)
         similarities.append(cosine_similarity_score(query_fused_vec, cand_fused_vec))
 
     scored = candidates.copy()
