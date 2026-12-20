@@ -15,18 +15,17 @@ def build_early_fusion_vector(
     row: pd.Series,
     modality_groups: list[tuple[str, list[str]]],
     weights: dict[str, float] | None = None,
+    expected_dims: dict[str, int] | None = None,
 ) -> np.ndarray:
     """Normalize each available modality vector and concatenate them into one vector."""
     parts: list[np.ndarray] = []
 
     for mod_key, cols in modality_groups:
+        dim = expected_dims[mod_key] if expected_dims and mod_key in expected_dims else len(cols)
         raw_vec = extract_group_vector(row, cols)
-        if raw_vec.size == 0:
-            continue
-
-        norm_vec = l2_normalize_vector(raw_vec)
-        if norm_vec.size == 0:
-            continue
+        norm_vec = l2_normalize_vector(raw_vec) if raw_vec.size == dim else np.zeros(dim, dtype=np.float64)
+        if norm_vec.size != dim:
+            norm_vec = np.zeros(dim, dtype=np.float64)
 
         weight = get_modality_weight(mod_key, weights)
         parts.append(weight * norm_vec)
@@ -57,8 +56,13 @@ def early_fusion_search(
         return None
 
     query_row = query_matches.iloc[0]
-    query_fused_vec = build_early_fusion_vector(query_row, modality_groups, weights)
-    if query_fused_vec.size == 0:
+    expected_dims = {
+    mod_key: len(cols) if len(cols) > 1 else max(extract_group_vector(query_row, cols).size, 1)
+    for mod_key, cols in modality_groups
+    }
+
+    query_fused_vec = build_early_fusion_vector(query_row, modality_groups, weights, expected_dims)
+    if query_fused_vec.size == 0 or not np.any(query_fused_vec != 0):
         return None
 
     candidates = get_candidate_catalog(catalog, query_id)
@@ -67,7 +71,7 @@ def early_fusion_search(
 
     similarities: list[float] = []
     for _, cand_row in candidates.iterrows():
-        cand_fused_vec = build_early_fusion_vector(cand_row, modality_groups, weights)
+        cand_fused_vec = build_early_fusion_vector(cand_row, modality_groups, weights, expected_dims)
         similarities.append(cosine_similarity_score(query_fused_vec, cand_fused_vec))
 
     scored = candidates.copy()

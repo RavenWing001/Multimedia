@@ -116,3 +116,4 @@ def get_modality_weight(key: str, weights: dict[str, float] | None) -> float:
     if key.lower() in weights:
         return float(weights[key.lower()])
     return 1.0
+
