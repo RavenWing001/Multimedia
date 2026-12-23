@@ -21,7 +21,7 @@ def recall_k(results: pd.DataFrame, query, catalog: pd.DataFrame, k: int) -> flo
     catalog_matches = catalog["genre"].apply(lambda g: has_genre_overlap(g, query_genres))
     match_count_top = int(catalog_matches.sum())
 
-    return match_count / match_count_top
+    return match_count / match_count_top if match_count_top else 0
 
 # MRR@k
 def mrr_k(results: pd.DataFrame, query, k: int) -> float:
@@ -61,6 +61,6 @@ def ndcg_k(results: pd.DataFrame, query: pd.DataFrame, catalog: pd.DataFrame, k:
     )
     idcg = _dcg_k(ideal_grades, k)
 
-    return dcg / idcg
+    return dcg / idcg if idcg else 0
 
 
