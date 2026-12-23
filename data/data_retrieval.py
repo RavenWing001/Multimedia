@@ -16,6 +16,15 @@ TSV_FILES = [
     "raw/lyrics/id_lyrics_bert_mmsr.tsv",
     "raw/info/id_information_mmsr.tsv",
     "raw/audio/id_mfcc_bow_mmsr.tsv",
+    "raw/neural/mfcc_bow_mfcc_bow_padding/f1_mfcc_bow_f2_mfcc_bow_padding/f1_mfcc_bow.tsv",
+    "raw/neural/lyrics_bert_lyrics_bert_padding/f1_lyrics_bert_f2_lyrics_bert_padding/f1_lyrics_bert.tsv",
+    "raw/neural/vgg19_vgg19_padding/f1_vgg19_f2_vgg19_padding/f1_vgg19.tsv",
+    "raw/neural/lyrics_bert_mfcc_bow_padding/f1_lyrics_bert_f2_mfcc_bow_padding/f1_lyrics_bert.tsv",
+    "raw/neural/lyrics_bert_mfcc_bow_padding/f1_lyrics_bert_f2_mfcc_bow_padding/f2_lyrics_bert.tsv",
+    "raw/neural/vgg19_mfcc_bow_padding/f1_vgg19_f2_mfcc_bow_padding/f1_vgg19.tsv",
+    "raw/neural/vgg19_mfcc_bow_padding/f1_vgg19_f2_mfcc_bow_padding/f2_vgg19.tsv",
+    "raw/neural/vgg19_lyrics_bert_padding/f1_vgg19_f2_lyrics_bert_padding/f1_vgg19.tsv",
+    "raw/neural/vgg19_lyrics_bert_padding/f1_vgg19_f2_lyrics_bert_padding/f2_vgg19.tsv",
 ]
 
 def parse_genres(value) -> list[str]:

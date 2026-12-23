@@ -6,6 +6,10 @@ from main.algos.multimodal_utils import (
     get_candidate_catalog,
 )
 
+NEURAL_AUDIO_COLUMNS = [f"{i}_best_fc2_mfcc_bow_mfcc_bow_padding_model" for i in range(128)]
+NEURAL_LYRICS_COLUMNS = [f"{i}_best_fc2_lyrics_bert_lyrics_bert_padding_model" for i in range(128)]
+NEURAL_VIDEO_COLUMNS = [f"{i}_best_fc2_vgg19_vgg19_padding_model" for i in range(128)]
+
 
 def _extract_vector(row: pd.Series, feature_columns: list[str]) -> np.ndarray | None:
     if not feature_columns:
@@ -57,3 +61,15 @@ def unimodal_search(
 
     k = min(top_n, len(scored))
     return scored.head(k).reset_index(drop=True)
+
+
+def neural_audio_search(catalog: pd.DataFrame, query_id: str, top_n: int) -> pd.DataFrame | None:
+    return unimodal_search(catalog, query_id, top_n, NEURAL_AUDIO_COLUMNS)
+
+
+def neural_lyrics_search(catalog: pd.DataFrame, query_id: str, top_n: int) -> pd.DataFrame | None:
+    return unimodal_search(catalog, query_id, top_n, NEURAL_LYRICS_COLUMNS)
+
+
+def neural_video_search(catalog: pd.DataFrame, query_id: str, top_n: int) -> pd.DataFrame | None:
+    return unimodal_search(catalog, query_id, top_n, NEURAL_VIDEO_COLUMNS)

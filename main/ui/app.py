@@ -2,10 +2,16 @@ import pandas as pd
 import streamlit as st
 
 from data import data_retrieval
+from main.algos.algo_crossmodal import CROSS_MODAL_COLUMNS, cross_modal_search
 from main.algos.algo_early_fusion import early_fusion_search
 from main.algos.algo_late_fusion import late_fusion_search
 from main.algos.algo_random import random_search
-from main.algos.algo_unimodal import unimodal_search
+from main.algos.algo_unimodal import (
+    neural_audio_search,
+    neural_lyrics_search,
+    neural_video_search,
+    unimodal_search,
+)
 from main.ui.algos_enums import Algorithm
 from main.criteria.accuracy_criteria import *
 from main.criteria.beyond_accuracy_criteria import *
@@ -101,6 +107,14 @@ def search(
                 top_n=top_n,
                 feature_columns=get_modality_feature_columns(catalog, "video"),
             )
+        case Algorithm.NEURAL_AUDIO:
+            return neural_audio_search(catalog, query_id, top_n)
+        case Algorithm.NEURAL_LYRICS:
+            return neural_lyrics_search(catalog, query_id, top_n)
+        case Algorithm.NEURAL_VIDEO:
+            return neural_video_search(catalog, query_id, top_n)
+        case _ if algorithm.name in CROSS_MODAL_COLUMNS:
+            return cross_modal_search(catalog, query_id, top_n, algorithm.name)
         case _:
             raise ValueError("Algorithm selection not found.")
 
@@ -162,7 +176,9 @@ if selected_id:
 
     catalog_no_query = get_candidate_catalog(catalog, selected_id)
 
-    if results_df is None or results_df.empty:
+    if results_df is not None and results_df.empty and algorithm.name in CROSS_MODAL_COLUMNS:
+        st.warning("No positive similarity scores for this track. Try another track or direction.")
+    elif results_df is None or results_df.empty:
         st.warning("No results available for this algorithm with the current catalog columns.")
     else:
         # Setting Metrics
