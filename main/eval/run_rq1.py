@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 
 from data import data_retrieval
+from main.algos.algo_crossmodal import CROSS_MODAL_COLUMNS, cross_modal_scores
+from main.algos.algo_unimodal import NEURAL_AUDIO_COLUMNS, NEURAL_LYRICS_COLUMNS, NEURAL_VIDEO_COLUMNS
 from main.algos.multimodal_utils import resolve_modality_groups
 
 K_VALUES = [5, 10, 20, 50, 100, 200]
@@ -62,6 +64,21 @@ def build_similarity_matrices(catalog: pd.DataFrame) -> dict[str, np.ndarray]:
     unimodal_keys = [k for k in ["Unimodal_Audio", "Unimodal_Lyrics", "Unimodal_Video"] if k in sim_mats]
     if unimodal_keys:
         sim_mats["Late_Fusion"] = sum(sim_mats[k] for k in unimodal_keys) / float(len(unimodal_keys))
+
+    for name, cols in (
+        ("Neural_Audio", NEURAL_AUDIO_COLUMNS),
+        ("Neural_Lyrics", NEURAL_LYRICS_COLUMNS),
+        ("Neural_Video", NEURAL_VIDEO_COLUMNS),
+    ):
+        if set(cols).issubset(catalog.columns):
+            features = catalog[cols].fillna(0.0).to_numpy(dtype=np.float32)
+            normalized = l2_normalize_rows(features)
+            sim_mats[name] = normalized @ normalized.T
+
+    for name in CROSS_MODAL_COLUMNS:
+        scores = cross_modal_scores(catalog, catalog, name)
+        if scores is not None:
+            sim_mats[name.title()] = scores
 
     return sim_mats
 
@@ -131,7 +148,7 @@ def top_k_random(n: int, max_k: int, seed: int = RANDOM_SEED) -> np.ndarray:
 
 def evaluate_rankings(
     model_name: str,
-    top_indices: np.ndarray,
+    top_indices: np.ndarray | list[np.ndarray],
     genres_list: list[set[str]],
     popularity: np.ndarray,
     total_relevant: np.ndarray,
@@ -147,11 +164,16 @@ def evaluate_rankings(
     sum_ndcg = {k: 0.0 for k in K_VALUES}
     sum_pop = {k: 0.0 for k in K_VALUES}
     cov_sets = {k: set() for k in K_VALUES}
+    answered = 0
 
     for q in range(n):
         q_genres = genres_list[q]
         q_len = len(q_genres)
         ranked = top_indices[q]
+        # Empty searches score zero for accuracy and have no popularity to average.
+        if ranked.size == 0:
+            continue
+        answered += 1
 
         # Compute binary match and graded relevance for top MAX_K once
         if q_len > 0:
@@ -159,8 +181,8 @@ def evaluate_rankings(
             matches = overlaps > 0
             grades = overlaps / float(q_len)
         else:
-            matches = np.zeros(MAX_K, dtype=bool)
-            grades = np.zeros(MAX_K, dtype=np.float64)
+            matches = np.zeros(ranked.size, dtype=bool)
+            grades = np.zeros(ranked.size, dtype=np.float64)
 
         pops = popularity[ranked]
         tot_rel = total_relevant[q]
@@ -179,7 +201,7 @@ def evaluate_rankings(
 
             idcg = idcg_by_k[k][q]
             if idcg > 0.0:
-                dcg = float(np.dot(grades[:k], discounts[:k]))
+                dcg = float(np.dot(grades[:k], discounts[:min(k, ranked.size)]))
                 sum_ndcg[k] += dcg / idcg
 
             sum_pop[k] += float(pops[:k].mean())
@@ -196,7 +218,7 @@ def evaluate_rankings(
                 "MRR@k": sum_mrr[k] / n,
                 "nDCG@k": sum_ndcg[k] / n,
                 "Coverage@k": len(cov_sets[k]) / float(n),
-                "Pop@k": sum_pop[k] / n,
+                "Pop@k": sum_pop[k] / answered if answered else 0.0,
             }
         )
     return rows
@@ -226,6 +248,9 @@ def main() -> None:
     for model_name, sim_mat in sim_mats.items():
         print(f"Evaluating {model_name}...")
         top_idx = top_k_from_similarity(sim_mat, MAX_K)
+        if model_name.upper() in CROSS_MODAL_COLUMNS:
+            top_idx = [row[sim_mat[q, row] > 0] for q, row in enumerate(top_idx)]
+            print(f"  Queries with matches: {sum(row.size > 0 for row in top_idx)}/{n}")
         all_rows.extend(evaluate_rankings(model_name, top_idx, genres_list, popularity, total_relevant, idcg_by_k))
 
     results_df = pd.DataFrame(all_rows)
