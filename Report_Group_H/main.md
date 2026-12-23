@@ -1,3 +1,16 @@
+# Multimodal Music Information Retrieval: Evaluating Unimodal, Fusion, and Neural Approaches
+
+**José Antonio Espinosa Aragonés** (<k12630889@students.jku.at>)\
+**Teammate 2 Name** (<k12340334@students.jku.at>)\
+**Issa Sayegh** (<k11904028@students.jku.at>)\
+**Sarah Mayr** (<k12310136@students.jku.at>)
+
+*Johannes Kepler University Linz, Linz, Austria*
+
+# Abstract
+
+*\[TODO: Abstract to be completed once results for RQ1 and RQ3 are ready.\]*
+
 # Introduction
 
 Our group was tasked with answering two research questions pertaining to
@@ -121,7 +134,23 @@ tracks are ranked by descending score up to `top_n`.
 
 ### Pre-trained Neural Representations
 
-*\[TODO: Pre-trained neural network retrieval approach.\]*
+**Unimodal Neural Retrieval.** We use the supplied embeddings without
+additional training. For each modality (audio, lyrics, or video), we
+compare the query and candidate tracks using embeddings from the
+corresponding unimodal model.
+
+**Cross-Modal Neural Retrieval.** We evaluate the Audio–Lyrics,
+Audio–Video, and Lyrics–Video models in both directions. For example,
+Audio $\to$ Lyrics compares the query's audio embedding with each
+candidate's lyrics embedding from the same paired model.
+
+Let $\mathbf{e}_{i,m} \in \mathbb{R}^{128}$ denote the embedding of
+track $i$ in modality $m$ for the selected model. We compute cosine
+similarity between query $q$ and candidate $i$ as
+$$s_{a \to b}(q,i) = \frac{\mathbf{e}_{q,a}^{\top}\mathbf{e}_{i,b}}{\|\mathbf{e}_{q,a}\|_2 \|\mathbf{e}_{i,b}\|_2}$$
+where $a=b$ for unimodal retrieval and $a \neq b$ for cross-modal
+retrieval. We assign a score of zero if either embedding is a zero
+vector and rank candidates in descending order of similarity.
 
 # Part 4: Experimental Protocol and Setup
 
@@ -153,6 +182,11 @@ interface. Because raw `.tsv` files are loaded locally via
 environments require the expected `data/raw/` directory structure to be
 populated before running the full catalog.
 
+We join the embeddings from six pre-trained models to the catalog by
+track ID. Each unimodal model provides two identical outputs, so we
+load one file per unimodal model and both files per cross-modal model
+(nine files in total).
+
 ## Evaluation Protocol
 
 To ensure reproducibility and fair comparison across all retrieval
@@ -177,6 +211,11 @@ models, we enforce the following experimental protocol:
     similarity-based retrievers to guarantee consistent rankings across
     runs.
 
+4.  **Cross-Modal Evaluation.** We retain only positive similarity
+    scores to avoid ranking zero-score ties by catalog order. Empty
+    rankings contribute zero to the accuracy metrics and add no tracks
+    to coverage. We average Pop@k over queries with results.
+
 ## Implementation and Verification Setup
 
 The retrieval algorithms and Streamlit application (`main/ui/app.py`)
@@ -194,6 +233,8 @@ empty or `None` result tables, and edge cases in metric denominators
   Unimodal       Audio / Lyrics / Video    P@k, R@k, MRR@k, nDCG@k    Cov@k, Pop@k      Per-modality cosine sim.
   Fusion         Early Fusion              P@k, R@k, MRR@k, nDCG@k    Cov@k, Pop@k     $L_2$-norm + concat + cos.
   Fusion         Late Fusion               P@k, R@k, MRR@k, nDCG@k    Cov@k, Pop@k       Weighted per-mod. cos.
+  Neural         Audio / Lyrics / Video    P@k, R@k, MRR@k, nDCG@k    Cov@k, Pop@k      Within-modality cosine sim.
+  Neural         Three modality pairs      P@k, R@k, MRR@k, nDCG@k    Cov@k, Pop@k      Both retrieval directions
 :::
 
 # System Architecture and User Interface
@@ -237,6 +278,15 @@ $k \in \{5, 10, 20, 50, 100, 200\}$.
   Unimodal Audio (MFCC)          0.5734           0.0045         0.7153       0.2402          0.9166          36.83
   Early Fusion                 **0.6177**       **0.0052**     **0.7633**   **0.2801**        0.7353          39.99
   Late Fusion                  **0.6177**       **0.0052**     **0.7633**   **0.2801**        0.7353          39.99
+  Neural Audio                   0.5423           0.0036         0.6790       0.2114          0.9711          35.50
+  Neural Lyrics                  0.5204           0.0040         0.6726       0.2011          0.9665          35.47
+  Neural Video                   0.4805           0.0030         0.6414       0.1836          0.9834          35.11
+  Audio $\to$ Lyrics             0.2155           0.0012         0.1778       0.0666          0.0236          35.17
+  Lyrics $\to$ Audio             0.3464           0.0021         0.2116       0.0893          0.0034          23.76
+  Audio $\to$ Video              0.4914           0.0029         0.6713       0.1878          0.0453          30.63
+  Video $\to$ Audio              0.4292           0.0029         0.5039       0.1501          0.1533          32.03
+  Lyrics $\to$ Video             0.4920           0.0032         0.7271       0.2069          0.0041          28.28
+  Video $\to$ Lyrics             0.4348           0.0028         0.4697       0.1477          0.0796          31.36
 :::
 
 <figure id="fig:rq1_ndcg" data-latex-placement="htbp">
@@ -305,6 +355,23 @@ Audio at $k=200$), and catalog coverage recovers rapidly
 (Figure [2](#fig:rq1_coverage){reference-type="ref"
 reference="fig:rq1_coverage"}), narrowing the gap between fusion
 (0.9752) and unimodal models (over 0.987) at $k=200$.
+
+**Unimodal Neural Retrieval.** Across all six cutoffs, each unimodal
+neural retriever achieves higher coverage, lower average popularity,
+and lower nDCG@k than its corresponding baseline. Neural Audio
+achieves the highest Precision@10 among the neural retrievers
+(0.5423). Audio (MFCC) achieves higher precision (0.5734) but lower
+coverage (0.9166 vs. 0.9711).
+
+**Cross-Modal Neural Retrieval.** Lyrics $\to$ Video achieves the
+highest cross-modal nDCG@10 (0.2069), yet retrieves only 17 distinct
+tracks across all queries (Coverage@10 = 0.0041). The reverse
+direction retrieves 330 distinct tracks with a lower nDCG@10 (0.1477).
+
+Audio $\to$ Lyrics returns no positive scores for 2,112 of 4,148
+queries (50.92%). Of these, 187 audio embeddings are zero vectors.
+The remaining 1,925 have a single non-zero component in a dimension
+where all candidate lyrics embeddings are zero.
 
 ## RQ3: Hubness Analysis
 
