@@ -55,12 +55,12 @@ def get_modality_feature_columns(catalog: pd.DataFrame, modality: str) -> list[s
 
 # Execute Search. For new algos, please add the enum in algos_enums and then plug it in here.
 def search(
-    catalog: pd.DataFrame,
-    query_id: str,
-    algorithm: Algorithm,
-    top_n: int,
-    feature_columns: list[str] | None = None,
-    weights: dict[str, float] | None = None,
+        catalog: pd.DataFrame,
+        query_id: str,
+        algorithm: Algorithm,
+        top_n: int,
+        feature_columns: list[str] | None = None,
+        weights: dict[str, float] | None = None,
 ) -> pd.DataFrame:
     cols = feature_columns if feature_columns is not None else DEFAULT_MODALITY_COLUMNS
     if "last_algorithm" not in st.session_state or st.session_state.last_algorithm != algorithm:
